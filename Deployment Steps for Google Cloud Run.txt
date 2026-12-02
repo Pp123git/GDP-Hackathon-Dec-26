@@ -1,0 +1,15 @@
+Run these commands in your local terminal or Google Cloud Shell:
+
+# 1. Set your GCP Project
+gcloud config set project YOUR_PROJECT_ID
+
+# 2. Build and push the container image using Cloud Build
+gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/metropulse-ai
+
+# 3. Deploy to Cloud Run (Allow unauthenticated access for public judging)
+gcloud run deploy metropulse-ai \
+    --image gcr.io/YOUR_PROJECT_ID/metropulse-ai \
+    --platform managed \
+    --region asia-south1 \
+    --allow-unauthenticated \
+    --set-env-vars GEMINI_API_KEY="YOUR_GEMINI_API_KEY"

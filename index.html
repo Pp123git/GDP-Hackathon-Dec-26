@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MetroPulse AI • Pune Transit Copilot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚇</text></svg>">
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --purple: #6b21a8; --aqua: #0284c7; --bg: #f1f5f9; --card: #ffffff; --border: #e2e8f0; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #0f172a; margin: 0; padding: 12px; }
+
+    /* Mobile-first single-column container */
+    .app-shell {
+      max-width: 540px;
+      margin: auto;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .header h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      background: linear-gradient(90deg, var(--purple), var(--aqua));
+      -webkit-background-clip: text;background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .badge { font-size: 0.75rem; background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+
+    /* Responsive layout grid */
+    .layout-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+
+    /* Desktop wide-screen layout (>= 768px) */
+    @media (min-width: 768px) {
+      body { padding: 28px; }
+      .app-shell { max-width: 960px; padding: 28px; }
+      .header h2 { font-size: 1.6rem; }
+      .layout-grid { grid-template-columns: 1fr 1.15fr; gap: 28px; align-items: start; }
+    }
+
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 12px; margin-bottom: 5px; color: #334155; }
+    label:first-child { margin-top: 0; }
+    input[type="text"], select, input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    .row { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 420px) { .row { grid-template-columns: 1.2fr 0.8fr; } }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 11px; font-size: 0.8rem; cursor: pointer; }
+    .chip:hover { background: #e2e8f0; }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(90deg, var(--purple), var(--aqua));
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #preview { width: 100%; max-height: 240px; object-fit: cover; border-radius: 10px; margin-top: 12px; display: none; border: 1px solid var(--border); }
+
+    .output-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      min-height: 220px;
+      line-height: 1.6;
+    }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .btn-voice { background: #0f172a; color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; cursor: pointer; }
+    .btn-voice:disabled { opacity: 0.4; cursor: not-allowed; }
+    .placeholder { color: #64748b; font-size: 0.92rem; text-align: center; padding: 48px 12px; }
+    #out ul, #out ol { padding-left: 18px; margin: 6px 0; }
+    #out li { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="header">
+    <h2>🚇 MetroPulse AI</h2>
+    <span class="badge">Pune Metro Copilot</span>
+  </div>
+
+  <div class="layout-grid">
+    <!-- Left Column: Controls -->
+    <div class="controls-panel">
+      <label>1. Snap or Upload Station / Sign Photo</label>
+      <input type="file" id="f" accept="image/*" capture="environment" onchange="showPreview(event)">
+      <button type="button" class="chip" style="margin-top:8px;width:100%;text-align:center;" onclick="loadSample()">
+  📸 No photo handy? Load Sample Pune Metro Sign</button>
+      <img id="preview" alt="Station preview">
+
+      <div class="row">
+        <div>
+          <label>2. Destination (Optional)</label>
+          <input type="text" id="dest" placeholder="e.g. Hinjewadi Phase 1">
+        </div>
+        <div>
+          <label>3. Language</label>
+          <select id="lang">
+            <option value="English">English</option>
+            <option value="Hindi">हिन्दी (Hindi)</option>
+            <option value="Marathi">मराठी (Marathi)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="chip" onclick="setDest('Hinjewadi IT Park')">🏢 Hinjewadi IT Park</span>
+        <span class="chip" onclick="setDest('Pune Railway Station')">🚆 Pune Station</span>
+        <span class="chip" onclick="setDest('Swargate')">🚌 Swargate</span>
+        <span class="chip" onclick="setDest('Kothrud / Vanaz')">📍 Vanaz</span>
+      </div>
+
+      <button class="btn-primary" id="btn" onclick="go()">Analyze Route & Crowd</button>
+    </div>
+
+    <!-- Right Column: Live Guidance -->
+    <div class="output-panel">
+      <div class="toolbar">
+        <strong>✨ Commuter Guidance</strong>
+        <button class="btn-voice" id="voiceBtn" onclick="speak()" disabled>🔊 Listen</button>
+      </div>
+      <div id="out">
+        <div class="placeholder">Upload a station sign or platform photo on the left to get instant route, crowd, and last-mile guidance.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function loadSample() {
+  const c = document.createElement('canvas');
+  c.width = 800; c.height = 450;
+  const ctx = c.getContext('2d');
+
+  // Station wall background
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, 800, 450);
+
+  // Purple Line Banner (Left)
+  ctx.fillStyle = '#6b21a8';
+  ctx.fillRect(30, 40, 355, 220);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('← पिंपरी-चिंचवड', 55, 105);
+  ctx.font = '22px sans-serif';
+  ctx.fillText('Pimpri-Chinchwad (Purple Line)', 55, 145);
+  ctx.font = '18px sans-serif';
+  ctx.fillStyle = '#e9d5ff';
+  ctx.fillText('Platform 1 • Towards PCMC', 55, 195);
+
+  // Aqua Line Banner (Right)
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(415, 40, 355, 220);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('वनाझ / रामवाडी →', 440, 105);
+  ctx.font = '22px sans-serif';
+  ctx.fillText('Vanaz – Ramwadi (Aqua Line)', 440, 145);
+  ctx.font = '18px sans-serif';
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillText('Interchange Concourse • Level 2', 440, 195);
+
+  // Station Name Plate (Bottom)
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(30, 290, 740, 110);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('सिविल कोर्ट इंटरचेंज • Civil Court Station', 85, 355);
+
+  c.toBlob((blob) => {
+    const file = new File([blob], 'civil_court_sample.jpg', { type: 'image/jpeg' });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const input = document.getElementById('f');
+    input.files = dt.files;
+    showPreview({ target: input });
+  }, 'image/jpeg', 0.9);
+}
+
+let rawText = '';
+
+function setDest(val) { document.getElementById('dest').value = val; }
+
+function showPreview(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = document.getElementById('preview');
+  img.src = URL.createObjectURL(file);
+  img.style.display = 'block';
+}
+
+function formatMarkdown(text) {
+  if (typeof marked !== 'undefined') return marked.parse(text);
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+}
+
+function resizeImage(file, maxWidth = 800) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxWidth / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.8);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function speak() {
+  if (!rawText) return;
+  window.speechSynthesis.cancel();
+  const langVal = document.getElementById('lang').value;
+  const langMap = { 'Marathi': 'mr-IN', 'Hindi': 'hi-IN', 'English': 'en-IN' };
+  const targetLang = langMap[langVal] || 'en-IN';
+
+  const clean = rawText
+    .replace(/[\*\#\-\_]/g, ' ')
+    .replace(/[^\p{L}\p{N}\p{P}\p{Z}\u0900-\u097F]/gu, '');
+
+  const utter = new SpeechSynthesisUtterance(clean);
+  const voices = window.speechSynthesis.getVoices();
+  let matchedVoice =
+    voices.find(v => v.lang === targetLang) ||
+    voices.find(v => v.lang.startsWith(targetLang.split('-')[0])) ||
+    (targetLang === 'mr-IN' ? voices.find(v => v.lang.startsWith('hi')) : null);
+
+  if (matchedVoice) {
+    utter.voice = matchedVoice;
+    utter.lang = matchedVoice.lang;
+  } else {
+    utter.lang = targetLang;
+  }
+  utter.rate = 0.95;
+  window.speechSynthesis.speak(utter);
+}
+
+window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+
+async function go() {
+  const file = document.getElementById('f').files[0];
+  if (!file) return alert('Choose or snap a station photo first');
+
+  const btn = document.getElementById('btn');
+  const voiceBtn = document.getElementById('voiceBtn');
+  const out = document.getElementById('out');
+
+  btn.disabled = true;
+  voiceBtn.disabled = true;
+  out.textContent = '1/2 Compressing station photo...';
+
+  try {
+    const resizedBlob = await resizeImage(file);
+    out.textContent = '2/2 Translating signs & calculating route...';
+
+    const fd = new FormData();
+    fd.append('file', resizedBlob, 'photo.jpg');
+    fd.append('destination', document.getElementById('dest').value);
+    fd.append('language', document.getElementById('lang').value);
+
+    const r = await fetch('/analyze-station', { method: 'POST', body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || 'Server error');
+
+    rawText = j.analysis;
+    out.innerHTML = formatMarkdown(j.analysis);
+    voiceBtn.disabled = false;
+  } catch (err) {
+    out.textContent = '❌ Error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
